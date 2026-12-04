@@ -230,6 +230,15 @@ export class YuqueClient {
       ) || null;
     if (direct) return direct;
 
+    const byTitle = nodes.filter((node) => String(node.title || "").trim() === value);
+    if (byTitle.length === 1) return byTitle[0];
+    if (byTitle.length > 1) {
+      const candidates = byTitle
+        .map((node) => `${node.title}（${node.type}，uuid=${node.uuid}）`)
+        .join("；");
+      throw new Error(`目录中有多个同名节点「${value}」，请改用 uuid：${candidates}`);
+    }
+
     // TOC nodes created via the API often have url=null. Resolve a doc slug/id
     // through the document endpoint and match the TOC node by doc_id.
     try {

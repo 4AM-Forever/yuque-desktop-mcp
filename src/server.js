@@ -304,7 +304,9 @@ export function createServer() {
     "yuque_get_toc",
     {
       title: "读取知识库目录",
-      description: "读取知识库的目录树（标题层级、文档 id、slug），便于按结构浏览。",
+      description:
+        "读取知识库的目录树（标题层级、DOC/TITLE 节点 uuid、文档 id），便于按结构浏览；uuid 可作为 yuque_create_doc 的 parent 或 yuque_move_doc 的 target。",
+
       inputSchema: {
         book_id: z.number().int().describe("知识库 id"),
       },
@@ -316,7 +318,9 @@ export function createServer() {
         if (toc.length === 0) return asText(`知识库 ${book_id} 的目录为空。`);
         const lines = toc.map(
           (node) =>
-            `${"  ".repeat(node.level || 0)}- [${node.type}] ${node.title}${node.doc_id ? ` (doc_id=${node.doc_id})` : ""}`,
+            `${"  ".repeat(node.level || 0)}- [${node.type}] ${node.title} · uuid=${node.uuid}${
+              node.doc_id ? ` · doc_id=${node.doc_id}` : ""
+            }`,
         );
         return asText([`知识库 ${book_id} 的目录：`, ...lines].join("\n"));
       } catch (error) {
@@ -430,7 +434,7 @@ export function createServer() {
           parentNode = await client.resolveTocNode(args.book_id, args.parent);
           if (!parentNode) {
             return asError(
-              `父节点不在知识库目录中：${args.parent}。请先把父文档加入目录，或直接传父文档的 TOC 节点 uuid。`,
+              `父节点不在知识库目录中：${args.parent}。请先调用 yuque_get_toc 查看节点 uuid（DOC/TITLE 都有 uuid），再传 uuid；也可以直接传已在目录中的文档 slug/id。`,
             );
           }
         }
@@ -465,7 +469,7 @@ export function createServer() {
           parentNode = await client.resolveTocNode(args.book_id, args.parent);
           if (!parentNode) {
             return asError(
-              `父节点不在知识库目录中：${args.parent}。请先把父文档加入目录，或直接传父文档的 TOC 节点 uuid。`,
+              `父节点不在知识库目录中：${args.parent}。请先调用 yuque_get_toc 查看节点 uuid（DOC/TITLE 都有 uuid），再传 uuid；也可以直接传已在目录中的文档 slug/id。`,
             );
           }
         }
@@ -1120,7 +1124,7 @@ export function createServer() {
         if (args.target) {
           targetNode = await client.resolveTocNode(targetBookId, args.target);
           if (!targetNode) {
-            throw new Error(`目标父节点不在目标知识库目录中：${args.target}`);
+            throw new Error(`目标父节点不在目标知识库目录中：${args.target}。请先调用 yuque_get_toc 查看 TOC 节点 uuid（DOC/TITLE 都有 uuid）。`);
           }
         }
         if (
