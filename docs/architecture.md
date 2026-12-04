@@ -48,7 +48,8 @@
 | 接口客户端 | `src/yuque.js` | 内部 API 封装、分页、错误码归一化（401/403/404/422/429） |
 | MCP 服务 | `src/server.js` | 工具注册、参数校验（zod）、结果格式化、两阶段写入拦截 |
 | 写入确认 | `src/confirm.js` | 预览令牌：一次性、与参数绑定、带过期时间 |
-| Lake 适配 | `src/lake.js` | Markdown → Lake 序列化；lake 文档追加 / 替换 |
+| Lake 适配 | `src/lake.js` | Markdown → Lake 序列化；lake 文档文末追加 |
+| 锚点插入 | `src/anchor.js` | 按 `anchor` 定位 top-level 段落，字符串拼接插入；检测“整篇回写当追加”并拒绝 |
 | Sheet 适配 | `src/sheet.js` | lakesheet 的 zlib 解压 / 压缩、单元格与区域写入 |
 | Table 适配 | `src/table.js` | laketable 字段映射、记录读取 / 追加 / 替换 |
 | 入口 | `src/index.js` | stdio 启动、参数与环境检查 |

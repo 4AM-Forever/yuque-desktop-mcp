@@ -1,6 +1,6 @@
 {
   "name": "@local/yuque-desktop-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "MCP bundle that connects DeepSeek Harness to Yuque through the login session of the Yuque desktop app.",
