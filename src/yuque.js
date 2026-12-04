@@ -259,6 +259,25 @@ export class YuqueClient {
     let nodes = await readToc();
     let node = nodes.find((item) => Number(item.doc_id) === Number(doc.id));
     if (node) {
+      // Older versions inserted doc nodes without url, which makes the TOC
+      // link open a blank/broken page. Repair it by remove + insert with url.
+      if (!node.url && doc.slug) {
+        const parent = node.parent_uuid || "";
+        try {
+          await this.request("/api/catalog_nodes", {
+            method: "PUT",
+            body: { action: "remove", book_id: bookId, node_uuid: node.uuid },
+          });
+          const repairBody = { action: "insert", book_id: bookId, doc_id: doc.id, title: doc.title, url: doc.slug };
+          if (parent) repairBody.target_uuid = parent;
+          await this.request("/api/catalog_nodes", { method: "PUT", body: repairBody });
+        } catch {
+          // Fall through; the read below decides whether the node survived.
+        }
+        nodes = await readToc();
+        node = nodes.find((item) => Number(item.doc_id) === Number(doc.id)) || null;
+        if (!node) return { attached: false, created: false, node: null };
+      }
       if (doc.title && node.title !== doc.title) {
         try {
           await this.request("/api/catalog_nodes", {
@@ -275,6 +294,7 @@ export class YuqueClient {
     }
 
     const body = { action: "insert", book_id: bookId, doc_id: doc.id, title: doc.title };
+    if (doc.slug) body.url = doc.slug;
     if (parentUuid) body.target_uuid = parentUuid;
     await this.request("/api/catalog_nodes", { method: "PUT", body });
 
