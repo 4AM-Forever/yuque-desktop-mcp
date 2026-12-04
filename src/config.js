@@ -47,7 +47,7 @@ export const config = {
   /** Hard cap for a single document body returned to the model. */
   maxDocChars: Number(process.env.YUQUE_MAX_DOC_CHARS || 200_000),
 
-  version: "0.9.9",
+  version: "1.0.0",
 };
 
 /** Directories that may hold the Yuque desktop client profile, most likely first. */

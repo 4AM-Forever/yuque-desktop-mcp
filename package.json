@@ -1,6 +1,6 @@
 {
   "name": "yuque-desktop-mcp",
-  "version": "0.9.9",
+  "version": "1.0.0",
   "private": true,
   "description": "Yuque (语雀) MCP server that reuses the Yuque desktop client login session - no API token and no paid membership required.",
   "type": "module",

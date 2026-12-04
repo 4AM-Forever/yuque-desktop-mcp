@@ -1,4 +1,4 @@
-语雀桌面端 MCP v0.9.9 · Windows 便携版
+语雀桌面端 MCP v1.0.0 · Windows 便携版
 
 本目录已内置 Node 运行时和依赖，不需要安装 Node.js。
 
