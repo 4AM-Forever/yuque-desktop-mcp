@@ -221,15 +221,21 @@ if ((Test-Path $sdkPath) -and -not $Force) {
 
 Write-Step "3/4 Generating mcp-config.json"
 $entry = Join-Path $root "src\index.js"
-$clientConfig = [ordered]@{
-    mcpServers = [ordered]@{
-        yuque = [ordered]@{
-            command = $nodeExe
-            args = @($entry)
-        }
-    }
-}
-$json = $clientConfig | ConvertTo-Json -Depth 8
+$jsonCommand = $nodeExe.Replace('\', '\\')
+$jsonEntry = $entry.Replace('\', '\\')
+$json = @(
+    '{'
+    '  "mcpServers": {'
+    '    "yuque": {'
+    '      "command": "' + $jsonCommand + '",'
+    '      "args": ['
+    '        "' + $jsonEntry + '"'
+    '      ]'
+    '    }'
+    '  }'
+    '}'
+) -join "`n"
+$json += "`n"
 $configPath = Join-Path $root "mcp-config.json"
 [System.IO.File]::WriteAllText($configPath, $json, (New-Object System.Text.UTF8Encoding($false)))
 Write-Ok $configPath
