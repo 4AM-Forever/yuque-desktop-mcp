@@ -116,8 +116,8 @@ DSH 支持 MCP，但扩展单位是插件 / bundle，不读取通用 `mcpServers
 | `yuque_search` | 站内全文搜索 |
 | `yuque_list_recent` | 最近更新 / 最近阅读 |
 | `yuque_create_doc` | 新建文档（两阶段确认，自动加入知识库目录） |
-| `yuque_update_doc` | 更新标题 / 正文（两阶段确认，仅 `Doc + markdown`） |
-| `yuque_append_doc` | 在 Doc 文末追加内容（`markdown` / `lake`，两阶段确认） |
+| `yuque_update_doc` | 更新标题 / 正文（两阶段确认，仅 `Doc + markdown`；整篇覆盖） |
+| `yuque_append_doc` | 追加 / 插入内容：默认文末，传 `anchor` 可插入指定段落前/后；只写新增片段，已有内容原样保留（两阶段确认） |
 | `yuque_replace_doc` | 替换整篇 Doc（`markdown` / `lake`，两阶段确认） |
 | `yuque_update_sheet` | 更新 Sheet 表格：单元格 / 区域 / 整表（两阶段确认） |
 | `yuque_list_table_records` | 读取 Table 数据表的字段和记录 |
@@ -134,6 +134,18 @@ DSH 支持 MCP，但扩展单位是插件 / bundle，不读取通用 `mcpServers
 3. 您确认后，智能体带 `confirmation_id` 再次调用 → 才真正写入。
 
 令牌 10 分钟有效、一次性、与本次参数绑定；修改标题 / 正文 / 目标后令牌失效，必须重新预览确认。
+
+### 只追加，不重建
+
+用户只要求“追加/插入”时，用 `yuque_append_doc`，不要先读全文再用 `yuque_update_doc` 回写：
+
+- 不传 `anchor`：新内容接在文末；
+- 传 `anchor`（文档里已有的一段原文）：新内容插到该段落之后（`position=before` 则之前）；
+- 插入是字符串拼接：锚点以外的内容逐字节保留，lake 文档的颜色、字号、背景、行距不会被重排。
+
+`yuque_update_doc` / `yuque_replace_doc` 会按 Markdown 重新渲染整篇文档；如果检测到新正文里包含原文全文（典型的“整篇回写当追加”），会直接拒绝并提示改用 `yuque_append_doc`。
+
+语雀自带历史版本，**不需要**在本地备份正文；MCP 也不会写本地备份文件。
 
 如需完全禁用写入：设置 `YUQUE_ALLOW_WRITE=0`。
 

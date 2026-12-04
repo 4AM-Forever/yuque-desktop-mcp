@@ -7,7 +7,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { config } from "./config.js";
 import { YuqueClient, YuqueApiError } from "./yuque.js";
 import { YuqueAuthError, getSession } from "./auth.js";
-import { markdownToLake, appendMarkdownToLake } from "./lake.js";
+import { markdownToLake, appendMarkdownToLake, markdownToLakeBlocks } from "./lake.js";
+import { insertBlocksIntoLake, insertMarkdownAtAnchor, looksLikeFullRewrite } from "./anchor.js";
 import { decodeSheetBody, encodeSheetBody, setCells, replaceSheetData, getCellValue } from "./sheet.js";
 import { parseTableDoc, mapRows, parseRecord, recordToObject, summarizeColumns } from "./table.js";
 import {
@@ -104,6 +105,24 @@ function hashText(text) {
   return crypto.createHash("sha256").update(String(text ?? "")).digest("hex");
 }
 
+function appendBodyError(baseText, incoming) {
+  if (!looksLikeFullRewrite(baseText, incoming)) return null;
+  return [
+    "追加已取消：传入的 body 看起来包含了文档原有全文。",
+    "追加工具只接收新增片段；把旧内容一起传进来会导致重复，并让整篇文档按 Markdown 重排。",
+    "请只传新增内容；如果要插到中间，传 anchor=\"原文片段\" 定位插入点。",
+  ].join("\n");
+}
+
+function fullRewriteGuard(existing, next) {
+  if (!looksLikeFullRewrite(existing, next)) return null;
+  return [
+    "写入已取消：新正文包含了文档原有全文，看起来是在用整篇覆盖实现追加/插入。",
+    "整篇覆盖会按 Markdown 重新渲染，lake 文档原有的颜色、字号、背景等格式会被改写。",
+    "请改用 yuque_append_doc（可传 anchor 指定插入段落，其余内容逐字节保留）。",
+  ].join("\n");
+}
+
 function docKindError(record, expected) {
   const type = docTypeOf(record);
   if (type !== expected) return `该资源类型是 ${type}，当前工具只支持 ${expected}。`;
@@ -131,7 +150,7 @@ export function createServer() {
     { name: "yuque-desktop", version: config.version },
     {
       instructions:
-        "通过语雀桌面端已登录的会话访问语雀（无需 API Token / 会员）。先用 yuque_list_books 找到 book_id，再用 yuque_list_docs / yuque_get_doc 阅读内容。写入工具是两阶段的：首次调用只返回预览和 confirmation_id，不会写入；必须把预览交给用户确认，用户明确确认后才能带 confirmation_id 再次调用。禁止自动确认。",
+        "通过语雀桌面端已登录的会话访问语雀（无需 API Token / 会员）。先用 yuque_list_books 找到 book_id，再用 yuque_list_docs / yuque_get_doc 阅读内容。写入工具是两阶段的：首次调用只返回预览和 confirmation_id，不会写入；必须把预览交给用户确认，用户明确确认后才能带 confirmation_id 再次调用。禁止自动确认。只要求追加或插入内容时，必须用 yuque_append_doc（可带 anchor 插入到指定段落前/后）；禁止先读全文再用 yuque_update_doc 回写，那会按 Markdown 重排整篇文档、破坏原有格式。语雀自带历史版本，不需要在本地备份正文。",
     },
   );
 
@@ -511,7 +530,7 @@ export function createServer() {
     {
       title: "更新文档（两阶段确认）",
       description:
-        "两阶段写入：首次调用（不带 confirmation_id）只返回预览和 confirmation_id，不会写入；必须把预览交给用户确认，用户明确确认后才能带 confirmation_id 再次调用。禁止自动确认。仅支持 Doc + markdown；lake 富文本、表格、画板等会被拒绝。",
+        "两阶段写入：首次调用（不带 confirmation_id）只返回预览和 confirmation_id，不会写入；必须把预览交给用户确认，用户明确确认后才能带 confirmation_id 再次调用。禁止自动确认。仅支持 Doc + markdown；lake 富文本、表格、画板等会被拒绝。注意：本工具是整篇覆盖，会按 Markdown 重新渲染，可能改变原有格式；只要求追加/插入时请用 yuque_append_doc。",
       inputSchema: {
         book_id: z.number().int().describe("文档所在知识库 id"),
         doc: z.union([z.string(), z.number()]).describe("文档 slug 或 id"),
@@ -536,9 +555,13 @@ export function createServer() {
 
       if (!args.confirmation_id) {
         try {
-          const { doc: record } = await client.getDoc(args.book_id, args.doc);
+          const record = await client.getDocEdit(args.book_id, args.doc);
           const blocked = writableDocError(record);
           if (blocked) return asError(blocked);
+          if (args.body !== undefined) {
+            const guard = fullRewriteGuard(record.body || "", args.body);
+            if (guard) return asError(guard);
+          }
           const { token, expiresAt } = issueWriteConfirmation("update", payload);
           return asText(
             formatConfirmationRequest({
@@ -565,9 +588,13 @@ export function createServer() {
       }
 
       try {
-        const { doc: record } = await client.getDoc(args.book_id, args.doc);
+        const record = await client.getDocEdit(args.book_id, args.doc);
         const blocked = writableDocError(record);
         if (blocked) return asError(blocked);
+        if (args.body !== undefined) {
+          const guard = fullRewriteGuard(record.body || "", args.body);
+          if (guard) return asError(guard);
+        }
         const updated = await client.updateDoc(record.id, { title: args.title, body: args.body });
         return asText(`已更新文档《${updated.title}》\nid: ${updated.id}\nslug: ${updated.slug}`);
       } catch (error) {
@@ -579,20 +606,31 @@ export function createServer() {
   server.registerTool(
     "yuque_append_doc",
     {
-      title: "追加文档内容（两阶段确认）",
+      title: "追加/插入文档内容（两阶段确认）",
       description:
-        "在 Doc 文档末尾追加 Markdown 内容。支持 format=markdown 和 format=lake；Sheet/Table 请用对应工具。两阶段写入：首次调用只返回预览和 confirmation_id，不会写入；用户明确确认后才能带 confirmation_id 再次调用。禁止自动确认。",
+        "在 Doc 文档中追加或插入 Markdown 内容。只写新增片段，绝不重建全文：不传 anchor 时追加到文末；传 anchor（文档中已有的一段原文）时插入到该段落之后（或之前），其余内容逐字节原样保留，不会重排已有格式。支持 format=markdown 和 format=lake；Sheet/Table 请用对应工具。语雀自带历史版本，不需要本地备份。两阶段写入：首次调用只返回预览和 confirmation_id，不会写入；用户明确确认后才能带 confirmation_id 再次调用。禁止自动确认。",
       inputSchema: {
         book_id: z.number().int().describe("文档所在知识库 id"),
         doc: z.union([z.string(), z.number()]).describe("文档 slug 或 id"),
-        body: z.string().min(1).describe("要追加的 Markdown 内容"),
+        body: z.string().min(1).describe("要新增的 Markdown 片段；不要包含文档原有全文"),
+        anchor: z
+          .string()
+          .optional()
+          .describe("可选锚点：文档中已有的一段原文。提供后插入到它所在段落的前/后，只改这一处"),
+        position: z.enum(["after", "before"]).default("after").describe("相对 anchor 的位置，默认之后"),
         confirmation_id: z.string().optional().describe("首次调用返回的确认令牌；仅在用户明确确认后传入"),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     },
     async (args) => {
       if (!config.allowWrite) return writeDisabled();
-      const payload = { book_id: args.book_id, doc: args.doc, body: args.body };
+      const payload = {
+        book_id: args.book_id,
+        doc: args.doc,
+        body: args.body,
+        anchor: args.anchor ?? null,
+        position: args.position ?? "after",
+      };
 
       if (!args.confirmation_id) {
         try {
@@ -604,6 +642,19 @@ export function createServer() {
           const format = docFormatOf(record);
           const baseText = format === "markdown" ? record.body || "" : record.body_asl || record.body || "";
 
+          const reuseError = appendBodyError(baseText, args.body);
+          if (reuseError) return asError(reuseError);
+
+          let locationLine = "文末";
+          if (args.anchor) {
+            const probe =
+              format === "markdown"
+                ? insertMarkdownAtAnchor(baseText, args.body, args.anchor, payload.position)
+                : insertBlocksIntoLake(baseText, markdownToLakeBlocks(args.body), args.anchor, payload.position);
+            if (probe.error) return asError(probe.error);
+            locationLine = `锚点「${args.anchor}」${payload.position === "before" ? "之前" : "之后"}`;
+          }
+
           const { token, expiresAt } = issueWriteConfirmation("append-doc", payload, {
             baseHash: hashText(baseText),
             format,
@@ -613,7 +664,7 @@ export function createServer() {
             formatConfirmationRequest({
               actionLabel: `追加内容（${format}）`,
               target: `知识库 ${args.book_id} · 《${record.title}》（id=${record.id}）`,
-              titleLine: `在文末追加 ${args.body.length} 字符`,
+              titleLine: `在${locationLine}写入 ${args.body.length} 字符`,
               body: args.body,
               token,
               expiresAt,
@@ -642,17 +693,39 @@ export function createServer() {
           return asError("文档在预览后发生变化，请重新预览确认。");
         }
 
+        const reuseError = appendBodyError(baseText, args.body);
+        if (reuseError) return asError(reuseError);
+
+        let location = "文末";
         if (format === "markdown") {
-          await client.updateDoc(record.id, { body: `${baseText.replace(/\s+$/, "")}\n\n${args.body}` });
+          let nextBody;
+          if (args.anchor) {
+            const inserted = insertMarkdownAtAnchor(baseText, args.body, args.anchor, payload.position);
+            if (inserted.error) return asError(inserted.error);
+            nextBody = inserted.text;
+            location = `锚点「${args.anchor}」${payload.position === "before" ? "之前" : "之后"}`;
+          } else {
+            nextBody = `${baseText.replace(/\s+$/, "")}\n\n${args.body}`;
+          }
+          await client.updateDoc(record.id, { body: nextBody });
         } else {
+          let bodyAsl;
+          if (args.anchor) {
+            const inserted = insertBlocksIntoLake(baseText, markdownToLakeBlocks(args.body), args.anchor, payload.position);
+            if (inserted.error) return asError(inserted.error);
+            bodyAsl = inserted.html;
+            location = `锚点「${args.anchor}」${payload.position === "before" ? "之前" : "之后"}`;
+          } else {
+            bodyAsl = appendMarkdownToLake(baseText, args.body);
+          }
           await client.updateLakeDoc(record.id, {
-            bodyAsl: appendMarkdownToLake(baseText, args.body),
+            bodyAsl,
             draftVersion: record.draft_version,
           });
         }
 
         return asText(
-          `已追加内容到《${record.title}》\nid: ${record.id}\n格式: ${format}\n追加字符: ${args.body.length}`,
+          `已写入《${record.title}》\nid: ${record.id}\n格式: ${format}\n位置: ${location}\n新增字符: ${args.body.length}`,
         );
       } catch (error) {
         return asError(errorText(error));
@@ -665,7 +738,7 @@ export function createServer() {
     {
       title: "替换文档内容（两阶段确认）",
       description:
-        "用 Markdown 替换整篇 Doc 文档。支持 format=markdown 和 format=lake（自动转 Lake）。两阶段写入：首次调用只返回预览和 confirmation_id，不会写入；用户明确确认后才能带 confirmation_id 再次调用。禁止自动确认。",
+        "用 Markdown 替换整篇 Doc 文档。支持 format=markdown 和 format=lake（自动转 Lake）。⚠️ 整篇替换会重新渲染：lake 文档原有的颜色、字号、背景、行距等富文本样式会丢失；只在用户明确要求整篇重写时使用，追加/插入请用 yuque_append_doc。两阶段写入：首次调用只返回预览和 confirmation_id，不会写入；用户明确确认后才能带 confirmation_id 再次调用。禁止自动确认。",
       inputSchema: {
         book_id: z.number().int().describe("文档所在知识库 id"),
         doc: z.union([z.string(), z.number()]).describe("文档 slug 或 id"),
@@ -687,6 +760,9 @@ export function createServer() {
           if (formatError) return asError(formatError);
           const format = docFormatOf(record);
           const baseText = format === "markdown" ? record.body || "" : record.body_asl || record.body || "";
+
+          const guard = fullRewriteGuard(baseText, args.body);
+          if (guard) return asError(guard);
 
           const { token, expiresAt } = issueWriteConfirmation("replace-doc", payload, {
             baseHash: hashText(baseText),
@@ -728,6 +804,9 @@ export function createServer() {
         if (hashText(baseText) !== check.meta.baseHash) {
           return asError("文档在预览后发生变化，请重新预览确认。");
         }
+
+        const guard = fullRewriteGuard(baseText, args.body);
+        if (guard) return asError(guard);
 
         if (format === "markdown") {
           await client.updateDoc(record.id, { body: args.body });
