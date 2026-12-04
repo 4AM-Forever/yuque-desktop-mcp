@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "yuque": {
+      "command": "D:\\path\\to\\yuque-desktop-mcp\\runtime\\node\\node.exe",
+      "args": ["D:\\path\\to\\yuque-desktop-mcp\\src\\index.js"],
+      "env": {
+        "YUQUE_ALLOW_WRITE": "0"
+      }
+    }
+  }
+}

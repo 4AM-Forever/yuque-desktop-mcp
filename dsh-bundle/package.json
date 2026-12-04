@@ -1,0 +1,22 @@
+{
+  "name": "@local/yuque-desktop-mcp",
+  "version": "0.9.9",
+  "private": true,
+  "type": "module",
+  "description": "MCP bundle that connects DeepSeek Harness to Yuque through the login session of the Yuque desktop app.",
+  "exports": {
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

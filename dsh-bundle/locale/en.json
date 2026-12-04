@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Yuque desktop MCP",
+    "description": "Reads your Yuque knowledge bases, documents and search results through the login session of the Yuque desktop app, without an API token or a paid membership. Tools appear as mcp__yuque__*: list books, list docs, read a doc as Markdown, read the TOC, search, and list recent docs. Creating or updating docs is off unless YUQUE_ALLOW_WRITE=1 is set in the bundle config. Requires the Yuque desktop app to stay logged in on Windows and Node.js 22.5 or newer; an expired session is reported as a 401 with instructions to sign in again.",
+    "detail": "docs/DETAIL.md"
+  }
+}

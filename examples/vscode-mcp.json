@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "yuque": {
+      "type": "stdio",
+      "command": "D:\\path\\to\\yuque-desktop-mcp\\runtime\\node\\node.exe",
+      "args": ["D:\\path\\to\\yuque-desktop-mcp\\src\\index.js"]
+    }
+  }
+}

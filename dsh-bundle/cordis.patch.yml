@@ -1,0 +1,15 @@
+- insert:
+    - id: yuque-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: yuque
+        transport: stdio
+        # 安装前替换为当前机器的绝对路径，或直接复制 mcp-config.json 里的两个值
+        command: '<项目目录>\runtime\node\node.exe'
+        args:
+          - '<项目目录>\src\index.js'
+        env:
+          # 写入默认开启，但每次写入都需要用户在对话中确认；设为 '0' 可完全禁用
+          YUQUE_ALLOW_WRITE: '1'
+        toolCallTimeoutMs: 120000
+        failOnStartupError: true

@@ -1,0 +1,34 @@
+语雀桌面端 MCP v0.9.9 · Windows 便携版
+
+本目录已内置 Node 运行时和依赖，不需要安装 Node.js。
+
+使用步骤：
+1. 解压到任意目录（建议路径不含空格或特殊字符）
+2. 双击 setup.cmd（或在终端执行 .\setup.cmd）
+3. 把生成的 mcp-config.json 内容粘贴到 MCP 客户端
+
+支持的写入：
+- Doc（markdown / lake）：文末追加、整篇替换
+- Sheet（Excel 型表格）：单元格、区域、整表替换
+- Table（数据表）：追加记录、整表替换
+- 附件：上传 .docx / .xlsx / .pdf / 图片到语雀附件库
+  （语雀不保留源附件，导入后会转成在线文档格式；MCP 只负责上传）
+
+写入规则：
+- 所有写入默认开启两阶段确认：第一次调用只返回预览 + confirmation_id，不会写入。
+- 必须由用户明确确认后，智能体才能带令牌第二次调用真正写入。
+- 写入前会检查 type / format / origin_format，类型不支持会直接拒绝。
+- 写后会自动回读校验；预览后文档若被修改，令牌会失效。
+- 如需完全禁用写入，设置 YUQUE_ALLOW_WRITE=0。
+
+前提：
+- Windows
+- 语雀桌面端已安装并登录（网页版登录不算）
+
+常用命令：
+  .\setup.cmd                     一键生成配置并自检
+  .\bin\yuque-cli.cmd check       检查登录态和知识库
+  .\bin\yuque-cli.cmd books       列出知识库
+
+更多说明见 README.md。
+Node.js 运行时许可证见 runtime\node\LICENSE。

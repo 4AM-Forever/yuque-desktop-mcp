@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "语雀桌面端 MCP",
+    "description": "复用语雀桌面端的登录会话读取知识库、文档与站内搜索，不需要 API Token，也不需要会员。工具以 mcp__yuque__* 出现：列知识库、列文档、按 Markdown 读取文档、读目录、搜索、最近更新。新建/更新文档默认关闭，需在 bundle 配置里设置 YUQUE_ALLOW_WRITE=1。需要 Windows 上语雀桌面端保持登录，且 Node.js ≥ 22.5；登录过期会返回 401 并提示重新登录桌面端。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

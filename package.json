@@ -1,0 +1,24 @@
+{
+  "name": "yuque-desktop-mcp",
+  "version": "0.9.9",
+  "private": true,
+  "description": "Yuque (语雀) MCP server that reuses the Yuque desktop client login session - no API token and no paid membership required.",
+  "type": "module",
+  "bin": {
+    "yuque-desktop-mcp": "src/index.js"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "check": "node src/cli.js check",
+    "books": "node src/cli.js books",
+    "test": "node test/smoke.js"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^3.25.76"
+  },
+  "license": "MIT"
+}
