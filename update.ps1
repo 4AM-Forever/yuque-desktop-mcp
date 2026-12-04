@@ -122,7 +122,13 @@ if (-not $sourceRoot -or -not (Test-Path (Join-Path $sourceRoot.FullName "src\in
     Fail "下载包结构异常：未找到 src/index.js"
 }
 
-Write-Step "覆盖应用文件（保留 runtime / node_modules / mcp-config.json）"
+Write-Step "覆盖应用文件（保留 runtime / node_modules / mcp-config.json / dsh-bundle 配置）"
+$dshYml = Join-Path $root "dsh-bundle\cordis.patch.yml"
+$dshYmlSaved = $null
+if (Test-Path $dshYml) {
+    $dshYmlSaved = Get-Content -Raw -Encoding UTF8 $dshYml
+}
+
 $directories = @("src", "bin", "docs", "examples", "dsh-bundle")
 foreach ($dir in $directories) {
     $from = Join-Path $sourceRoot.FullName $dir
@@ -130,6 +136,14 @@ foreach ($dir in $directories) {
     $to = Join-Path $root $dir
     if (-not (Test-Path $to)) { New-Item -ItemType Directory -Path $to | Out-Null }
     Copy-Item -Path (Join-Path $from "*") -Destination $to -Recurse -Force
+}
+
+# The repository ships a placeholder cordis.patch.yml. Never overwrite the
+# machine-specific command/args that DSH is already using.
+if ($null -ne $dshYmlSaved) {
+    $dshDir = Join-Path $root "dsh-bundle"
+    if (-not (Test-Path $dshDir)) { New-Item -ItemType Directory -Path $dshDir | Out-Null }
+    [System.IO.File]::WriteAllText($dshYml, $dshYmlSaved, (New-Object System.Text.UTF8Encoding($false)))
 }
 
 $files = @(
